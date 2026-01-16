@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Cookies, Sessions & Storage – Backend
 
 Proyecto desarrollado en **Node.js** con **Express**, **MongoDB Atlas**, **Mongoose** y **Handlebars**, correspondiente a las **Clases 18 y 19** del curso **Programación Backend** de **Coderhouse**.
@@ -51,3 +52,4 @@ http://localhost:8080
 - No se incluye la carpeta node_modules
 
 ## AUTOR: IGNACIO ESPECHE
+
