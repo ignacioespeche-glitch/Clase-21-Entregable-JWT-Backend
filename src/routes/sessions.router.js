@@ -1,55 +1,108 @@
-import { Router } from 'express'
-import User from '../models/User.js'
+import { Router } from "express";
+import User from "../models/user.model.js";
+import bcrypt from "bcryptjs";
+import { generateToken } from "../utils/jwt.js";
 
-const router = Router()
+const router = Router();
 
-// REGISTER
-router.post('/register', async (req, res) => {
-  const { first_name, last_name, email, password } = req.body
+// ======================
+// VISTAS
+// ======================
+router.get("/login", (req, res) => {
+  res.render("login");
+});
 
-  const userExists = await User.findOne({ email })
-  if (userExists) return res.redirect('/register')
+router.get("/register", (req, res) => {
+  res.render("register");
+});
+
+router.get("/profile", (req, res) => {
+  if (!req.session.user) {
+    return res.redirect("/sessions/login");
+  }
+
+  res.render("profile", {
+    user: req.session.user,
+  });
+});
+
+// ======================
+// REGISTER (SESSION)
+// ======================
+router.post("/register", async (req, res) => {
+  const { first_name, last_name, email, password } = req.body;
+
+  const userExists = await User.findOne({ email });
+  if (userExists) return res.redirect("/sessions/register");
+
+  const hashedPassword = bcrypt.hashSync(password, 10);
 
   await User.create({
     first_name,
     last_name,
     email,
-    password,
-    role: 'user'
-  })
+    password: hashedPassword,
+    role: "user",
+  });
 
-  res.redirect('/login')
-})
+  res.redirect("/sessions/login");
+});
 
-// LOGIN
-router.post('/login', async (req, res) => {
-  const { email, password } = req.body
+// ======================
+// LOGIN SESSION
+// ======================
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body;
 
-  // ADMIN HARDCODEADO
-  if (email === 'admin@admin.com' && password === 'admin123') {
-    req.session.user = {
-      name: 'Admin',
-      role: 'admin'
-    }
-    return res.redirect('/products')
-  }
+  const user = await User.findOne({ email });
+  if (!user) return res.redirect("/sessions/login");
 
-  const user = await User.findOne({ email, password })
-  if (!user) return res.redirect('/login')
+  const isValidPassword = bcrypt.compareSync(password, user.password);
+  if (!isValidPassword) return res.redirect("/sessions/login");
 
   req.session.user = {
     name: user.first_name,
-    role: user.role
+    role: user.role,
+  };
+
+  res.redirect("/sessions/profile");
+});
+
+// ======================
+// LOGIN JWT
+// ======================
+router.post("/login-jwt", async (req, res) => {
+  const { email, password } = req.body;
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.status(401).send({ error: "Invalid credentials" });
   }
 
-  res.redirect('/products')
-})
+  const isValidPassword = bcrypt.compareSync(password, user.password);
+  if (!isValidPassword) {
+    return res.status(401).send({ error: "Invalid credentials" });
+  }
 
+  const token = generateToken({
+    id: user._id,
+    email: user.email,
+    role: user.role,
+  });
+
+  res.send({
+    status: "success",
+    token,
+  });
+});
+
+// ======================
 // LOGOUT
-router.get('/logout', (req, res) => {
+// ======================
+router.get("/logout", (req, res) => {
   req.session.destroy(() => {
-    res.redirect('/login')
-  })
-})
+    res.redirect("/sessions/login");
+  });
+});
 
-export default router
+export default router;
